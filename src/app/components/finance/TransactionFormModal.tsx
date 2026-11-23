@@ -60,13 +60,19 @@ export function TransactionFormModal({
 }: TransactionFormModalProps) {
   const [form] = Form.useForm<FormValues>()
   const [saving, setSaving] = React.useState(false)
+  const [loadingOptions, setLoadingOptions] = React.useState(false)
   const [matches, setMatches] = React.useState<MatchDTO[]>([])
   const [players, setPlayers] = React.useState<PlayerDTO[]>([])
   const type = Form.useWatch('type', form) ?? defaultType
   const isEdit = !!transaction
 
   React.useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setMatches([])
+      setPlayers([])
+      setLoadingOptions(false)
+      return
+    }
 
     form.resetFields()
     if (transaction) {
@@ -87,14 +93,32 @@ export function TransactionFormModal({
       })
     }
 
+    let cancelled = false
+    setMatches([])
+    setPlayers([])
+    setLoadingOptions(true)
+
     const sid = seasonId
     Promise.all([
-      match ? Promise.resolve([]) : listMatches(sid).catch(() => []),
-      listPlayers(sid).catch(() => []),
-    ]).then(([m, p]) => {
-      setMatches(m)
-      setPlayers(p)
-    })
+      match ? Promise.resolve([]) : listMatches(sid),
+      listPlayers(sid),
+    ])
+      .then(([m, p]) => {
+        if (cancelled) return
+        setMatches(m)
+        setPlayers(p)
+      })
+      .catch(() => {
+        if (cancelled) return
+        message.error('Erro ao carregar lista de jogos e jogadores')
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingOptions(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [open, transaction, match, defaultType, seasonId, form])
 
   async function handleFinish(values: FormValues) {
@@ -250,10 +274,10 @@ export function TransactionFormModal({
         <Form.Item name="matchId" label="Jogo (opcional)">
           <DrawerSelect
             title="Vincular a um jogo"
-            placeholder="Nenhum jogo"
+            placeholder={loadingOptions && !match ? 'Carregando...' : 'Nenhum jogo'}
             searchPlaceholder="Buscar jogo"
             options={matchOptions}
-            disabled={!!match && !isEdit}
+            disabled={(!!match && !isEdit) || (loadingOptions && !match)}
             showRemove
             removeLabel="Sem jogo"
           />
@@ -263,9 +287,10 @@ export function TransactionFormModal({
           <Form.Item name="playerId" label="Jogador que contribuiu (opcional)">
             <DrawerSelect
               title="Jogador"
-              placeholder="Nenhum jogador"
+              placeholder={loadingOptions ? 'Carregando...' : 'Nenhum jogador'}
               searchPlaceholder="Buscar jogador"
               options={playerOptions}
+              disabled={loadingOptions}
               showRemove
               removeLabel="Sem jogador"
             />

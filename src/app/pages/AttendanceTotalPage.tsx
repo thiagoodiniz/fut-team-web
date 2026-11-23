@@ -1,9 +1,10 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Typography, Empty, theme, FloatButton, Skeleton, Tag } from 'antd'
 import { CalendarOutlined, RightOutlined } from '@ant-design/icons'
 import posthog from 'posthog-js'
-import { getDashboardStats, type DashboardStats } from '../../services/dashboard.service'
+import { getDashboardAttendance, type DashboardStats } from '../../services/dashboard.service'
+import { getPublicDashboardAttendance } from '../../services/public.service'
 import { PlayerAvatar } from '../components/PlayerAvatar'
 import { useSeason } from '../contexts/SeasonContext'
 import { useIsPWA } from '../hooks/useIsPWA'
@@ -28,18 +29,21 @@ function rankTextColor(index: number, fallback: string) {
 export function AttendanceTotalPage() {
   const { token } = theme.useToken()
   const { isDark, clubColors } = useAppTheme()
+  const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { season } = useSeason()
   const isPWA = useIsPWA()
   const [loading, setLoading] = React.useState(true)
-  const [stats, setStats] = React.useState<DashboardStats | null>(null)
+  const [attendance, setAttendance] = React.useState<DashboardStats['attendance'] | null>(null)
 
   async function load() {
     if (!season) return
     try {
       setLoading(true)
-      const data = await getDashboardStats(season.id)
-      setStats(data)
+      const data = slug
+        ? await getPublicDashboardAttendance(slug, season.id)
+        : await getDashboardAttendance(season.id)
+      setAttendance(data.attendance)
     } finally {
       setLoading(false)
     }
@@ -47,9 +51,9 @@ export function AttendanceTotalPage() {
 
   React.useEffect(() => {
     load()
-  }, [season])
+  }, [season, slug])
 
-  if (loading && !stats) {
+  if (loading && !attendance) {
     return (
       <div
         style={{
@@ -64,7 +68,7 @@ export function AttendanceTotalPage() {
     )
   }
 
-  const attendanceList = stats?.attendance || []
+  const attendanceList = attendance || []
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
@@ -103,7 +107,11 @@ export function AttendanceTotalPage() {
                     player_id: item.id,
                     name: item.name,
                   })
-                  navigate(`/app/ranking/attendance/${item.id}/matches`)
+                  navigate(
+                    slug
+                      ? `/${slug}/ranking/attendance/${item.id}/matches`
+                      : `/app/ranking/attendance/${item.id}/matches`,
+                  )
                 }}
                 style={{
                   borderBottom:

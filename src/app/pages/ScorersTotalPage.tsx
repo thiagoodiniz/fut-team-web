@@ -1,9 +1,10 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Typography, Empty, theme, Skeleton, Tag, FloatButton } from 'antd'
 import { FireOutlined, AimOutlined } from '@ant-design/icons'
 import posthog from 'posthog-js'
-import { getDashboardStats, type DashboardStats } from '../../services/dashboard.service'
+import { getDashboardTopScorers, type DashboardStats } from '../../services/dashboard.service'
+import { getPublicDashboardTopScorers } from '../../services/public.service'
 import { PlayerAvatar } from '../components/PlayerAvatar'
 import { useSeason } from '../contexts/SeasonContext'
 import { useIsPWA } from '../hooks/useIsPWA'
@@ -58,18 +59,21 @@ function rankTextColor(index: number, fallback: string) {
 export function ScorersTotalPage() {
   const { token } = theme.useToken()
   const { isDark } = useAppTheme()
+  const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { season } = useSeason()
   const isPWA = useIsPWA()
   const [loading, setLoading] = React.useState(true)
-  const [stats, setStats] = React.useState<DashboardStats | null>(null)
+  const [scorers, setScorers] = React.useState<DashboardStats['topScorers'] | null>(null)
 
   async function load() {
     if (!season) return
     try {
       setLoading(true)
-      const data = await getDashboardStats(season.id)
-      setStats(data)
+      const data = slug
+        ? await getPublicDashboardTopScorers(slug, season.id)
+        : await getDashboardTopScorers(season.id)
+      setScorers(data.topScorers)
     } finally {
       setLoading(false)
     }
@@ -77,9 +81,9 @@ export function ScorersTotalPage() {
 
   React.useEffect(() => {
     load()
-  }, [season])
+  }, [season, slug])
 
-  if (loading && !stats) {
+  if (loading && !scorers) {
     return (
       <div
         style={{
@@ -94,7 +98,7 @@ export function ScorersTotalPage() {
     )
   }
 
-  const scorers = stats?.topScorers || []
+  const list = scorers || []
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 16 }}>
@@ -106,12 +110,12 @@ export function ScorersTotalPage() {
           overflow: 'hidden',
         }}
       >
-        {scorers.length === 0 ? (
+        {list.length === 0 ? (
           <div style={{ padding: 32 }}>
             <Empty description="Nenhum gol marcado nesta temporada" />
           </div>
         ) : (
-          scorers.map((item, index) => {
+          list.map((item, index) => {
             const hasExtra =
               item.hatTricks > 0 ||
               item.doubles > 0 ||
@@ -131,11 +135,15 @@ export function ScorersTotalPage() {
                     player_id: item.id,
                     name: item.name,
                   })
-                  navigate(`/app/ranking/scorers/${item.id}/goals`)
+                  navigate(
+                    slug
+                      ? `/${slug}/ranking/scorers/${item.id}/goals`
+                      : `/app/ranking/scorers/${item.id}/goals`,
+                  )
                 }}
                 style={{
                   borderBottom:
-                    index < scorers.length - 1
+                    index < list.length - 1
                       ? `1px solid ${token.colorFillQuaternary}`
                       : 'none',
                   cursor: 'pointer',

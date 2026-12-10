@@ -3,17 +3,24 @@
 Todas as modificaÃ§Ãµes relevantes deste projeto sÃ£o documentadas neste arquivo.
 O formato Ã© baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto segue o [Versionamento SemÃ¢ntico](https://semver.org/lang/pt-BR/).
 
-## [Unreleased]
+## [3.1.0] - 2026-12-10
+
+### Adicionado
+- **Ranking e Detalhes de Contribuições de Jogadores (Financeiro - Admin):**
+  - Nova seção **Contribuições** na Home (visível apenas para admins em times com gestão financeira habilitada) exibindo o top 5 com quantidade de jogos contribuídos/participados e valor total na temporada.
+  - Nova tela de ranking completo em `/ranking/contributions` (rotas `/app` e `/:slug`) no padrão da Presença Completa.
+  - Nova tela de detalhes por jogador em `/ranking/contributions/:playerId/matches` com resumo de valores (**Total**, **Em jogos**, **Avulsas**), filtros (**Todos**, **Contribuiu**, **Não contribuiu**), lista de jogos da temporada com status de presença/contribuição e seção de contribuições avulsas.
+  - Resumo de contribuições do jogador e atalho **ver contribuições** no modal de detalhes/edição da tela de **Elenco** (visível apenas para admins com gestão financeira habilitada).
+- **Tipagens de Auditoria de Usuários:**
+  - Atualizados os DTOs de partidas (`MatchDTO`), presenças (`PresenceDTO`), gols (`GoalDTO`) e transações financeiras (`TransactionDTO`) com os campos de auditoria (`createdById`, `updatedById`, `createdBy`, `updatedBy`).
 
 ### Corrigido
+- **Artilharia e Presença Completas com Dados Desatualizados:** Atualizadas `ScorersTotalPage` e `AttendanceTotalPage` para usar os endpoints granulares (`/dashboard/top-scorers` e `/dashboard/attendance`, incluindo suporte a rotas públicas `/:slug`) em vez do endpoint legado `/dashboard`.
+- **Seletor de Jogos e Jogadores no Modal Financeiro:** Limpeza do estado anterior ao abrir/fechar o `TransactionFormModal`, indicador de carregamento (`Carregando...`) e cancelamento de requisições concorrentes.
 - **Ocultar Usuário Master na Tela de Gerenciar Membros:** A listagem de membros do time na tela "Gerenciar membros" não exibe usuários com `isManager: true`.
 - **Redirecionamento ao Fazer Login via Link Compartilhado:** Ao clicar para fazer login em um link de resultado/time compartilhado, os parâmetros de redirecionamento (`redirect` e `team`) são mantidos e enviados à API, garantindo que após a autenticação o usuário seja direcionado exatamente para o time e página em que estava.
 - **Últimos Acessos no Painel Admin:** Ignora acessos do usuário MASTER (`isManager: true`) na aba de últimos acessos de usuários.
 - **Bloqueio de Adição de Gols sem Placar:** Na tela de detalhes da partida, o botão de adicionar gol agora permanece desabilitado com aviso caso o jogo não possua placar definido ou tenha placar zerado, impedindo a inserção de gols mesmo após o registro de presenças.
-
-### Adicionado
-- **Tipagens de Auditoria de Usuários:**
-  - Atualizados os DTOs de partidas (`MatchDTO`), presenças (`PresenceDTO`), gols (`GoalDTO`) e transações financeiras (`TransactionDTO`) com os campos de auditoria (`createdById`, `updatedById`, `createdBy`, `updatedBy`).
 
 ## [3.0.0] - 2026-10-30
 

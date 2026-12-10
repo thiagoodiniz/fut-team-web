@@ -31,6 +31,61 @@ export type FinanceTotals = {
 
 export type FinanceSummaryDTO = FinanceTotals & { seasonId: string }
 
+export type PlayerContributionDTO = {
+  id: string
+  name: string
+  nickname: string | null
+  matchesPlayed: number
+  contributedMatches: number
+  totalCents: number
+  percentage: number
+  lastContribution: { matchId: string; date: string; opponent: string | null } | null
+}
+
+export type PlayerContributionMatchDTO = {
+  id: string
+  date: string
+  opponent: string | null
+  location: string | null
+  competition: string | null
+  competitionPhase: string | null
+  ourScore: number | null
+  theirScore: number | null
+  present: boolean
+  contributionCents: number | null
+}
+
+export type PlayerContributionsDetailDTO = {
+  seasonId: string
+  player: { id: string; name: string; nickname: string | null }
+  stats: {
+    totalMatches: number
+    matchesPlayed: number
+    contributedMatches: number
+    presentWithoutContribution: number
+    matchCents: number
+    otherCents: number
+    totalCents: number
+    percentage: number
+  }
+  matches: PlayerContributionMatchDTO[]
+  otherContributions: Array<{
+    id: string
+    amountCents: number
+    description: string
+    category: string | null
+    date: string
+  }>
+}
+
+export async function getPlayerContributions(playerId: string, seasonId?: string) {
+  const res = await api.get<PlayerContributionsDetailDTO>(
+    `/finance/contributions/${playerId}`,
+    { params: { seasonId } },
+  )
+  return res.data
+}
+
 export type MatchFinanceDTO = FinanceTotals & {
   matchId: string
   transactions: TransactionDTO[]
@@ -56,6 +111,14 @@ export async function getFinanceSummary(seasonId?: string) {
     params: { seasonId },
   })
   return res.data
+}
+
+export async function getContributionsRanking(seasonId?: string) {
+  const res = await api.get<{ seasonId: string; contributions: PlayerContributionDTO[] }>(
+    '/finance/contributions',
+    { params: { seasonId } },
+  )
+  return res.data.contributions
 }
 
 export async function listTransactions(params: {

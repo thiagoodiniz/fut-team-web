@@ -28,6 +28,8 @@ import { useSeason } from '../contexts/SeasonContext'
 import { useTeam } from '../contexts/TeamContext'
 import { getDashboardSummary, getDashboardLastMatches, getDashboardTopScorers, getDashboardTopAssistants, getDashboardAttendance } from '../../services/dashboard.service'
 import { getPublicDashboardSummary, getPublicDashboardLastMatches, getPublicDashboardTopScorers, getPublicDashboardTopAssistants, getPublicDashboardAttendance } from '../../services/public.service'
+import { getContributionsRanking, type PlayerContributionDTO } from '../../services/finance.service'
+import { formatCents } from '../../utils/money'
 import { useAuthGate } from '../hooks/useAuthGate'
 import { AuthGateModal } from '../components/AuthGateModal'
 import { PlayerAvatar } from '../components/PlayerAvatar'
@@ -63,7 +65,8 @@ export function HomePage() {
   const { requireAuth, isModalOpen, setIsModalOpen } = useAuthGate()
   const { token } = theme.useToken()
   const { season, loading: loadingSeason } = useSeason()
-  const { team } = useTeam()
+  const { team, isAdmin } = useTeam()
+  const showFinance = isAdmin && !!team?.financeEnabled
   const { isDark, clubColors } = useAppTheme()
   const isPWA = useIsPWA()
 
@@ -72,6 +75,7 @@ export function HomePage() {
   const [topScorersData, setTopScorersData] = React.useState<any>(null)
   const [topAssistantsData, setTopAssistantsData] = React.useState<any>(null)
   const [attendanceData, setAttendanceData] = React.useState<any>(null)
+  const [contributions, setContributions] = React.useState<PlayerContributionDTO[] | null>(null)
   const [selectedMatchId, setSelectedMatchId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -103,6 +107,22 @@ export function HomePage() {
     
     return () => { active = false }
   }, [season?.id, slug, loadingSeason])
+
+  // Ranking de contribuições (somente admin com gestão financeira habilitada)
+  React.useEffect(() => {
+    setContributions(null)
+    if (loadingSeason || !showFinance || !season?.id) return
+    let active = true
+    getContributionsRanking(season.id)
+      .then((d) => active && setContributions(d))
+      .catch((err) => {
+        console.error(err)
+        if (active) setContributions([])
+      })
+    return () => {
+      active = false
+    }
+  }, [season?.id, loadingSeason, showFinance])
 
   const summary = summaryData?.summary
   const nextMatch = summaryData?.nextMatch
@@ -956,6 +976,106 @@ export function HomePage() {
                 ))}
               </div>
             </div>
+
+            {/* Contributions (admin + finance) */}
+            {showFinance && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <SectionHeader
+                  label="Contribuições"
+                  action="Ver mais"
+                  onAction={() =>
+                    navigate(
+                      slug ? `/${slug}/ranking/contributions` : '/app/ranking/contributions',
+                    )
+                  }
+                />
+                <div
+                  style={{
+                    background: token.colorBgContainer,
+                    borderRadius: 12,
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {!contributions ? (
+                    <div style={{ padding: 20 }}>
+                      <Skeleton active />
+                    </div>
+                  ) : contributions.length === 0 ? (
+                    <div style={{ padding: '20px 16px', textAlign: 'center' }}>
+                      <Text type="secondary" style={{ fontSize: 13 }}>
+                        Nenhuma contribuição registrada nesta temporada.
+                      </Text>
+                    </div>
+                  ) : (
+                    contributions.slice(0, 5).map((item, index, arr) => (
+                      <div
+                        key={item.id}
+                        onClick={() =>
+                          navigate(
+                            slug
+                              ? `/${slug}/ranking/contributions/${item.id}/matches`
+                              : `/app/ranking/contributions/${item.id}/matches`,
+                          )
+                        }
+                        style={{
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: '10px 16px',
+                          borderBottom:
+                            index < arr.length - 1
+                              ? `1px solid ${token.colorFillQuaternary}`
+                              : undefined,
+                        }}
+                      >
+                        <PlayerAvatar
+                          playerId={item.id}
+                          name={item.nickname || item.name}
+                          size={36}
+                          style={{
+                            backgroundColor: rankColor(index),
+                            color: rankTextColor(index),
+                            flexShrink: 0,
+                            fontSize: 13,
+                            fontWeight: 600,
+                          }}
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <Text
+                            strong
+                            style={{ fontSize: 13, display: 'block', lineHeight: 1.4 }}
+                          >
+                            {item.nickname || item.name}
+                          </Text>
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            {item.contributedMatches} de {item.matchesPlayed}{' '}
+                            {item.matchesPlayed === 1 ? 'jogo' : 'jogos'}
+                          </Text>
+                        </div>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <Text
+                            strong
+                            style={{
+                              fontSize: 14,
+                              color: token.colorPrimary,
+                              display: 'block',
+                              lineHeight: 1,
+                            }}
+                          >
+                            {formatCents(item.totalCents)}
+                          </Text>
+                          <Text type="secondary" style={{ fontSize: 10 }}>
+                            total
+                          </Text>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Top Scorers */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

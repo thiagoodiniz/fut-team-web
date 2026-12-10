@@ -17,6 +17,8 @@ function getHeaderTitle(pathname: string) {
   if (/\/seasons/.test(pathname)) return 'Temporadas'
   if (/\/ranking\/scorers/.test(pathname)) return 'Artilharia Completa'
   if (/\/ranking\/attendance/.test(pathname)) return 'Presença Completa'
+  if (/\/ranking\/contributions\/[^/]+/.test(pathname)) return 'Contribuições do Jogador'
+  if (/\/ranking\/contributions/.test(pathname)) return 'Contribuições'
   if (/\/team\/members/.test(pathname)) return 'Gerenciar Membros'
   if (/\/team\/settings/.test(pathname)) return 'Configurações do Time'
   if (/\/team/.test(pathname)) return 'Meu Clube'

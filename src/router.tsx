@@ -18,6 +18,8 @@ import { ScorerGoalsMatchesPage } from './app/pages/ScorerGoalsMatchesPage'
 import { AssistantsTotalPage } from './app/pages/AssistantsTotalPage'
 import { AssistantMatchesPage } from './app/pages/AssistantMatchesPage'
 import { AttendanceTotalPage } from './app/pages/AttendanceTotalPage'
+import { ContributionsTotalPage } from './app/pages/ContributionsTotalPage'
+import { ContributionPlayerMatchesPage } from './app/pages/ContributionPlayerMatchesPage'
 import { AttendancePlayerMatchesPage } from './app/pages/AttendancePlayerMatchesPage'
 import { JoinTeamPage } from './app/pages/JoinTeamPage'
 import { ProtectedRoute } from './routes/ProtectedRoute'
@@ -84,6 +86,11 @@ export const router = createBrowserRouter([
             path: 'ranking/attendance/:playerId/matches',
             element: <AttendancePlayerMatchesPage />,
           },
+          { path: 'ranking/contributions', element: <ContributionsTotalPage /> },
+          {
+            path: 'ranking/contributions/:playerId/matches',
+            element: <ContributionPlayerMatchesPage />,
+          },
         ],
       },
     ],
@@ -123,6 +130,11 @@ export const router = createBrowserRouter([
           {
             path: 'ranking/attendance/:playerId/matches',
             element: <AttendancePlayerMatchesPage />,
+          },
+          { path: 'ranking/contributions', element: <ContributionsTotalPage /> },
+          {
+            path: 'ranking/contributions/:playerId/matches',
+            element: <ContributionPlayerMatchesPage />,
           },
         ],
       },

@@ -15,6 +15,7 @@ import {
   CameraOutlined,
   DeleteOutlined,
   TeamOutlined,
+  WalletOutlined,
 } from '@ant-design/icons'
 import { Link, useParams } from 'react-router-dom'
 import posthog from 'posthog-js'
@@ -26,6 +27,11 @@ import {
   type PlayerStats,
 } from '../../services/players.service'
 import { clearPlayerPhotoCache, getPlayerPhoto } from '../../services/image.service'
+import {
+  getPlayerContributions,
+  type PlayerContributionsDetailDTO,
+} from '../../services/finance.service'
+import { formatCents } from '../../utils/money'
 import { useSeason } from '../contexts/SeasonContext'
 import { useTeam } from '../contexts/TeamContext'
 import { DrawerSelect } from './DrawerSelect'
@@ -91,14 +97,21 @@ export function AddPlayerModal({ open, onClose, onSaved, player }: Props) {
   const [photoChanged, setPhotoChanged] = React.useState(false)
   const [stats, setStats] = React.useState<PlayerStats | null>(null)
   const [loadingStats, setLoadingStats] = React.useState(false)
+  const [contributionStats, setContributionStats] = React.useState<
+    PlayerContributionsDetailDTO['stats'] | null
+  >(null)
+  const [loadingContributions, setLoadingContributions] = React.useState(false)
   const { token } = theme.useToken()
   const { season, isActiveSeason } = useSeason()
-  const { isAdmin } = useTeam()
+  const { isAdmin, team } = useTeam()
   const { slug } = useParams()
 
   const isReadOnly = !isAdmin || !isActiveSeason
+  const showFinance = isAdmin && !!team?.financeEnabled
 
   React.useEffect(() => {
+    let cancelled = false
+
     if (open) {
       setPhotoChanged(false)
       if (player) {
@@ -110,22 +123,40 @@ export function AddPlayerModal({ open, onClose, onSaved, player }: Props) {
         })
         // Load photo
         getPlayerPhoto(player.id)
-          .then(setPhotoBase64)
-          .catch(() => setPhotoBase64(null))
+          .then((p) => !cancelled && setPhotoBase64(p))
+          .catch(() => !cancelled && setPhotoBase64(null))
 
         // Load stats
         setLoadingStats(true)
         getPlayerStats(player.id, season?.id)
-          .then(setStats)
-          .catch(() => setStats(null))
-          .finally(() => setLoadingStats(false))
+          .then((s) => !cancelled && setStats(s))
+          .catch(() => !cancelled && setStats(null))
+          .finally(() => !cancelled && setLoadingStats(false))
+
+        // Load contributions summary (admin + financeEnabled only)
+        if (showFinance) {
+          setLoadingContributions(true)
+          getPlayerContributions(player.id, season?.id)
+            .then((res) => !cancelled && setContributionStats(res.stats))
+            .catch(() => !cancelled && setContributionStats(null))
+            .finally(() => !cancelled && setLoadingContributions(false))
+        } else {
+          setContributionStats(null)
+          setLoadingContributions(false)
+        }
       } else {
         form.resetFields()
         setPhotoBase64(null)
         setStats(null)
+        setContributionStats(null)
+        setLoadingContributions(false)
       }
     }
-  }, [player, open, form, season?.id])
+
+    return () => {
+      cancelled = true
+    }
+  }, [player, open, form, season?.id, showFinance])
 
   async function handleSubmit() {
     try {
@@ -370,6 +401,90 @@ export function AddPlayerModal({ open, onClose, onSaved, player }: Props) {
               </div>
             </div>
           ) : null}
+
+          {/* Contribuições — somente admin com financeiro habilitado */}
+          {showFinance && (
+            <div
+              style={{
+                borderTop: `1px solid ${token.colorBorderSecondary}`,
+                marginTop: 12,
+                paddingTop: 12,
+              }}
+            >
+              {loadingContributions ? (
+                <Skeleton active paragraph={{ rows: 1 }} title={false} />
+              ) : contributionStats ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        marginBottom: 2,
+                      }}
+                    >
+                      <WalletOutlined
+                        style={{ fontSize: 12, color: token.colorTextSecondary }}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em',
+                          color: token.colorTextSecondary,
+                          fontWeight: 600,
+                        }}
+                      >
+                        Contribuições
+                      </Text>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                      <Text strong style={{ fontSize: 16, color: token.colorPrimary }}>
+                        {formatCents(contributionStats.totalCents)}
+                      </Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        • {contributionStats.contributedMatches}/{contributionStats.matchesPlayed}{' '}
+                        {contributionStats.matchesPlayed === 1 ? 'jogo' : 'jogos'}
+                      </Text>
+                      <Text
+                        strong
+                        style={{
+                          fontSize: 11,
+                          color:
+                            contributionStats.percentage >= 70
+                              ? token.colorSuccess
+                              : contributionStats.percentage >= 40
+                                ? token.colorWarning
+                                : token.colorError,
+                        }}
+                      >
+                        ({contributionStats.percentage}%)
+                      </Text>
+                    </div>
+                  </div>
+                  <Link
+                    to={
+                      slug
+                        ? `/${slug}/ranking/contributions/${player.id}/matches`
+                        : `/app/ranking/contributions/${player.id}/matches`
+                    }
+                    onClick={onClose}
+                    style={{ fontSize: 12, flexShrink: 0 }}
+                  >
+                    ver contribuições
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
       )}
 
